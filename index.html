@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Postman Field Configurator</title>
+    <style>
+        :root {
+            --primary: #6c5ce7;
+            --secondary: #a29bfe;
+            --dark: #2d3436;
+            --light: #f7f9fc;
+            --success: #00b894;
+            --danger: #ff7675;
+        }
+        
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #1a2a6c);
+            color: var(--light);
+            margin: 0;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+        }
+        
+        .panel {
+            background: rgba(45, 52, 54, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(108, 92, 231, 0.3);
+        }
+        
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--secondary);
+        }
+        
+        h1, h2, h3 {
+            margin: 0;
+            font-weight: 600;
+        }
+        
+        h1 {
+            font-size: 2.2rem;
+            text-align: center;
+            margin-bottom: 30px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+        }
+        
+        .field-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+            max-height: 500px;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        
+        .field-item {
+            background: rgba(108, 92, 231, 0.15);
+            border-radius: 10px;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
+        }
+        
+        .field-item:hover {
+            background: rgba(108, 92, 231, 0.25);
+            border-color: var(--secondary);
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .field-info {
+            flex-grow: 1;
+        }
+        
+        .field-path {
+            font-size: 0.85rem;
+            color: #a29bfe;
+            margin-top: 5px;
+            font-family: 'Fira Code', monospace;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 25px;
+        }
+        
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        button:hover {
+            background: #5d4de0;
+            transform: translateY(-2px);
+        }
+        
+        #generateBtn {
+            background: var(--success);
+            font-size: 1.1rem;
+            padding: 15px 30px;
+        }
+        
+        textarea {
+            width: 100%;
+            height: 400px;
+            background: #1e1f2b;
+            color: #f8f8f2;
+            border: 1px solid #44475a;
+            border-radius: 8px;
+            padding: 20px;
+            font-family: 'Fira Code', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        .tooltip {
+            position: relative;
+            cursor: help;
+        }
+        
+        .tooltip:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 12px;
+            background: var(--dark);
+            color: var(--light);
+            border-radius: 6px;
+            white-space: nowrap;
+            z-index: 100;
+            font-size: 0.9rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .search-box {
+            flex-grow: 1;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid var(--secondary);
+            background: rgba(0,0,0,0.2);
+            color: white;
+        }
+        
+        .counter {
+            background: var(--primary);
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+        
+        .payload-section {
+            background: rgba(30, 31, 43, 0.9);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            grid-column: 1 / -1;
+        }
+        
+        .payload-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .json-editor {
+            height: 300px;
+            background: #1e1f2b;
+            color: #f8f8f2;
+            font-family: 'Fira Code', monospace;
+            padding: 15px;
+            border-radius: 8px;
+            overflow: auto;
+            white-space: pre;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            border-radius: 8px;
+            background: #00b894;
+            color: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.3s ease;
+        }
+        
+        .notification.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .notification.error {
+            background: #ff7675;
+        }
+    </style>
+</head>
+<body>
+    <div class="notification" id="notification"></div>
+    <h1>Dynamic Postman Field Configurator</h1>
+    
+    <div class="container">
+        <!-- Payload Input Section -->
+        <div class="panel payload-section">
+            <h2>Sample Payloads</h2>
+            <div class="payload-container">
+                <div>
+                    <h3>Request Payload</h3>
+                    <div class="json-editor" contenteditable="true" id="requestPayload">{
+    "categoryId": "SAVINGS",
+    "productId": "0k12331e4517ba2624e1a289e695",
+    "variantId": "VRN035",
+    "premium": 100000,
+    "pt": 31,
+    "ppt": 11,
+    "paymentFrequency": "MTH",
+    "isPolicyHolder": true,
+    "firstName": "firstname",
+    "middleName": "",
+    "lastName": "lastname",
+    "gender": "MAL",
+    "emailId": "firstlast@testmail.com",
+    "mobileNo": 9405590978,
+    "annualIncome": 400000,
+    "maritalStatus": "SNG",
+    "dob": "2000-05-01",
+    "currencyType": "INR",
+    "isExistingCustomer": false,
+    "isNri": false,
+    "gstWaiver": false,
+    "incomeFrequency": "ANN",
+    "multiplier": 7,
+    "defermentPeriod": 0,
+    "incomeTerm": 20,
+    "incomeType": "Level",
+    "ropPayout": "Payout 1",
+    "ropPercentage": 100,
+    "rop": true
+}</div>
+                    <button id="parseRequestBtn">Parse Request Fields</button>
+                </div>
+                <div>
+                    <h3>Response Payload</h3>
+                    <div class="json-editor" contenteditable="true" id="responsePayload">{
+    "code": 0,
+    "message": "Success",
+    "payload": {
+        "transactionId": "TRAN123456789",
+        "quote": [
+            {
+                "productId": "PROD123",
+                "calculations": [
+                    {
+                        "pt": 10,
+                        "ppt": 65,
+                        "paymentFrequency": "YEARLY",
+                        "multiplier": 1.5,
+                        "defermentPeriod": 5,
+                        "rop": true,
+                        "ropAmount": 7500,
+                        "ropPercentage": 10,
+                        "incomeTerm": 20,
+                        "incomeFrequency": "YEARLY",
+                        "earlyIncome": false,
+                        "earlyIncomeStartYear": 0,
+                        "earlyIncomeEndYear": 0,
+                        "incomeIncreasingPercentage": 5,
+                        "immediatePayout": false,
+                        "immediatePayoutPercentage": 0,
+                        "immediatePayoutAmount": 0,
+                        "basePremium": 50000,
+                        "premium": 50000,
+                        "premiumWithTax": 52500,
+                        "totalPremium": 50000,
+                        "totalPremiumWithTax": 52500,
+                        "serviceTax": 2500,
+                        "deathBenefit": 750000,
+                        "quoteId": "QUOTE987654"
+                    }
+                ]
+            }
+        ]
+    }
+}</div>
+                    <button id="parseResponseBtn">Parse Response Fields</button>
+                    <button id="sanitizeBtn">Sanitize & Parse All</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Field Selection Panels -->
+        <div class="panel">
+            <div class="panel-header">
+                <h2>Request Fields</h2>
+                <div class="counter">Selected: <span id="requestCount">0</span></div>
+            </div>
+            <div class="controls">
+                <input type="text" id="requestSearch" class="search-box" placeholder="Search request fields...">
+                <button id="selectAllRequest">Select All</button>
+                <button id="deselectAllRequest">Deselect All</button>
+            </div>
+            <div class="field-grid" id="requestFields"></div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">
+                <h2>Response Fields</h2>
+                <div class="counter">Selected: <span id="responseCount">0</span></div>
+            </div>
+            <div class="controls">
+                <input type="text" id="responseSearch" class="search-box" placeholder="Search response fields...">
+                <button id="selectAllResponse">Select All</button>
+                <button id="deselectAllResponse">Deselect All</button>
+            </div>
+            <div class="field-grid" id="responseFields"></div>
+        </div>
+        
+        <!-- Environment Variables Panel -->
+        <div class="panel">
+            <div class="panel-header">
+                <h2>Environment Variables</h2>
+                <div class="counter">Selected: <span id="envCount">0</span></div>
+            </div>
+            <div class="controls">
+                <input type="text" id="envInput" class="search-box" placeholder="Enter variable name">
+                <button id="addEnvBtn">Add Variable</button>
+            </div>
+            <div class="field-grid" id="envVars"></div>
+        </div>
+        
+        <!-- Generated Script Panel -->
+        <div class="panel">
+            <div class="panel-header">
+                <h2>Generated Postman Script</h2>
+            </div>
+            <textarea id="generatedScript" spellcheck="false"></textarea>
+            <div class="actions">
+                <button id="copyBtn">Copy to Clipboard</button>
+                <button id="generateBtn">Generate Script</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Show notification message
+        function showNotification(message, isError = false) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = isError ? 'notification error' : 'notification';
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        // Robust JSON parsing function with auto-correction
+        function robustJsonParse(jsonString) {
+            // Step 1: Remove comments (both single-line and multi-line)
+            let sanitized = jsonString
+                .replace(/\\"|"(?:\\"|[^"])*"|(\/\/.*|\/\*[\s\S]*?\*\/)/g, 
+                (m, g) => g ? "" : m);
+            
+            // Step 2: Fix trailing commas in objects and arrays
+            sanitized = sanitized
+                .replace(/,\s*([}\]])/g, '$1')
+                .replace(/([{\[]\s*,\s*)/g, '$1');
+            
+            // Step 3: Fix missing quotes around keys
+            sanitized = sanitized.replace(
+                /([{,])\s*([a-zA-Z_$][\w$]*)\s*:/g, 
+                '$1 "$2":'
+            );
+            
+            // Step 4: Try parsing with error recovery
+            try {
+                return JSON.parse(sanitized);
+            } catch (e) {
+                // Attempt to recover from common errors
+                try {
+                    // Handle unquoted string values
+                    sanitized = sanitized.replace(
+                        /:\s*([a-zA-Z_$][\w$]*)\s*([,}])/g, 
+                        ': "$1"$2'
+                    );
+                    return JSON.parse(sanitized);
+                } catch (finalError) {
+                    console.error('JSON parse error:', finalError);
+                    showNotification('JSON parse error: ' + finalError.message, true);
+                    return {};
+                }
+            }
+        }
+
+        function parseRequestPayload() {
+            try {
+                const payloadText = document.getElementById('requestPayload').textContent;
+                const payload = robustJsonParse(payloadText);
+        
+                dynamicFieldConfig.request = extractFieldsFromPayload(payload)
+                    .map(field => ({
+                        ...field,
+                        path: `parsedRequestBody.${field.path}`
+                    }));
+        
+                renderFieldSection('requestFields', dynamicFieldConfig.request);
+                showNotification('Request fields parsed successfully!');
+            } catch (e) {
+                console.error('Error parsing request payload:', e);
+                showNotification('Could not parse request payload: ' + e.message, true);
+            }
+        }
+
+        function parseResponsePayload() {
+            try {
+                const payloadText = document.getElementById('responsePayload').textContent;
+                const payload = robustJsonParse(payloadText);
+                
+                // Extract calculations from response structure
+                let calculation = {};
+                if (payload.payload && 
+                    payload.payload.quote && 
+                    payload.payload.quote[0] && 
+                    payload.payload.quote[0].calculations) {
+                    
+                    const calculations = payload.payload.quote[0].calculations;
+                    calculation = Array.isArray(calculations) ? 
+                        calculations[0] : calculations;
+                } else if (payload.calculations) {
+                    // Handle different response structure
+                    calculation = Array.isArray(payload.calculations) ? 
+                        payload.calculations[0] : payload.calculations;
+                }
+                
+                dynamicFieldConfig.response = extractFieldsFromPayload(calculation)
+                    .map(field => ({
+                        ...field,
+                        path: `calculation.${field.path}`
+                    }));
+                
+                renderFieldSection('responseFields', dynamicFieldConfig.response);
+                showNotification('Response fields parsed successfully!');
+            } catch (e) {
+                console.error('Error parsing response payload:', e);
+                showNotification('Could not parse response payload: ' + e.message, true);
+            }
+        }
+
+        document.getElementById('sanitizeBtn').addEventListener('click', () => {
+            sanitizePayload('requestPayload');
+            sanitizePayload('responsePayload');
+            parseRequestPayload();
+            parseResponsePayload();
+            showNotification('Payloads sanitized and parsed!');
+        });
+
+        function sanitizePayload(elementId) {
+            const element = document.getElementById(elementId);
+            const payloadText = element.textContent;
+            const sanitized = robustJsonParse(payloadText);
+            element.textContent = JSON.stringify(sanitized, null, 2);
+        }
+
+        // Dynamic field extraction
+        function extractFieldsFromPayload(payload, basePath = '') {
+            if (!payload || typeof payload !== 'object') return [];
+            
+            const fields = [];
+            
+            for (const [key, value] of Object.entries(payload)) {
+                const fullPath = basePath ? `${basePath}.${key}` : key;
+                
+                if (value && typeof value === 'object' && !Array.isArray(value)) {
+                    // Handle nested objects
+                    fields.push(...extractFieldsFromPayload(value, fullPath));
+                } else if (Array.isArray(value)) {
+                    // Handle arrays - just take the first element if it's an object
+                    if (value.length > 0 && typeof value[0] === 'object') {
+                        fields.push(...extractFieldsFromPayload(value[0], `${fullPath}[0]`));
+                    } else {
+                        fields.push({
+                            id: key,
+                            label: key,
+                            path: fullPath
+                        });
+                    }
+                } else {
+                    // Primitive values
+                    fields.push({
+                        id: key,
+                        label: key,
+                        path: fullPath
+                    });
+                }
+            }
+            
+            return fields;
+        }
+
+        // Enhanced dynamic field config
+        const dynamicFieldConfig = {
+            request: [],
+            response: [],
+            system: [
+                { id: 'sNo', label: 'sNo', path: 'pm.variables.get("sNo")' },
+                { id: 'Scenario', label: 'Scenario', path: 'pm.environment.get("Scenario")' },
+                { id: 'Cases', label: 'Cases', path: 'pm.environment.get("Cases")' },
+                { id: 'ExpectedCode', label: 'Expected Code', path: 'pm.environment.get("ExpectedCode")' },
+                { id: 'ExpectedResponse', label: 'Expected Response', path: 'pm.environment.get("Expectedresponse")' },
+                { id: 'ActualCode', label: 'Actual Code', path: 'errorCode' },
+                { id: 'ActualMessage', label: 'Actual Message', path: 'errorMessage' },
+                { id: 'TestResult', label: 'Test Result', path: 'testResult' },
+                { id: 'TransactionID', label: 'Transaction ID', path: 'transactionId' },
+                { id: 'ProductID', label: 'Product ID', path: 'productId' },
+                { id: 'QuoteID', label: 'Quote ID', path: 'quoteID' }
+            ]
+        };
+
+        // Initialize UI
+        function init() {
+            // Parse initial payloads
+            parseRequestPayload();
+            parseResponsePayload();
+            
+            // Event listeners
+            document.getElementById('parseRequestBtn').addEventListener('click', parseRequestPayload);
+            document.getElementById('parseResponseBtn').addEventListener('click', parseResponsePayload);
+            document.getElementById('generateBtn').addEventListener('click', generateScript);
+            document.getElementById('copyBtn').addEventListener('click', copyToClipboard);
+            document.getElementById('addEnvBtn').addEventListener('click', addEnvVar);
+            document.getElementById('selectAllRequest').addEventListener('click', () => selectAll('request'));
+            document.getElementById('deselectAllRequest').addEventListener('click', () => deselectAll('request'));
+            document.getElementById('selectAllResponse').addEventListener('click', () => selectAll('response'));
+            document.getElementById('deselectAllResponse').addEventListener('click', () => deselectAll('response'));
+            document.getElementById('requestSearch').addEventListener('input', filterFields);
+            document.getElementById('responseSearch').addEventListener('input', filterFields);
+        }
+
+        // Render fields in a section
+        function renderFieldSection(containerId, fields) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            
+            container.innerHTML = '';
+            
+            fields.forEach(field => {
+                const fieldEl = document.createElement('div');
+                fieldEl.className = 'field-item';
+                fieldEl.innerHTML = `
+                    <div class="field-info">
+                        <div>
+                            <input type="checkbox" id="${field.id}" class="field-checkbox" 
+                                data-type="${containerId.includes('request') ? 'request' : 'response'}" 
+                                data-path="${field.path}">
+                            <label for="${field.id}">${field.label}</label>
+                        </div>
+                        <div class="field-path tooltip" data-tooltip="${field.path}">${field.path}</div>
+                    </div>
+                    <button class="edit-btn" onclick="editFieldLabel('${containerId}', '${field.id}')">✏️</button>
+                `;
+                container.appendChild(fieldEl);
+            });
+            
+            // Add event listeners to checkboxes
+            document.querySelectorAll('.field-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', updateCounters);
+            });
+            
+            updateCounters();
+        }
+
+        // Edit field label
+        function editFieldLabel(containerId, fieldId) {
+            const container = document.getElementById(containerId);
+            const label = container.querySelector(`label[for="${fieldId}"]`);
+            const newLabel = prompt('Edit field label:', label.textContent);
+            
+            if (newLabel) {
+                label.textContent = newLabel;
+                
+                // Update the config
+                if (containerId === 'requestFields') {
+                    const field = dynamicFieldConfig.request.find(f => f.id === fieldId);
+                    if (field) field.label = newLabel;
+                } else {
+                    const field = dynamicFieldConfig.response.find(f => f.id === fieldId);
+                    if (field) field.label = newLabel;
+                }
+            }
+        }
+
+        // Add environment variable
+        function addEnvVar() {
+            const envInput = document.getElementById('envInput');
+            const varName = envInput.value.trim();
+            if (!varName) return;
+            
+            const envVarsContainer = document.getElementById('envVars');
+            const envId = `env-${varName}`;
+            
+            const envEl = document.createElement('div');
+            envEl.className = 'field-item';
+            envEl.innerHTML = `
+                <div class="field-info">
+                    <div>
+                        <input type="checkbox" id="${envId}" class="env-checkbox" data-var="${varName}">
+                        <label for="${envId}">${varName}</label>
+                    </div>
+                    <div class="field-path tooltip" data-tooltip="pm.environment.get('${varName}')">pm.environment.get("${varName}")</div>
+                </div>
+                <button class="remove-btn">🗑️</button>
+            `;
+            
+            envVarsContainer.appendChild(envEl);
+            envInput.value = '';
+            
+            // Add event listener to remove button
+            envEl.querySelector('.remove-btn').addEventListener('click', () => {
+                envEl.remove();
+                updateCounters();
+            });
+            
+            // Add event listener to checkbox
+            envEl.querySelector('.env-checkbox').addEventListener('change', updateCounters);
+        }
+
+        // Update selection counters
+        function updateCounters() {
+            document.getElementById('requestCount').textContent = 
+                document.querySelectorAll('#requestFields .field-checkbox:checked').length;
+            
+            document.getElementById('responseCount').textContent = 
+                document.querySelectorAll('#responseFields .field-checkbox:checked').length;
+            
+            document.getElementById('envCount').textContent = 
+                document.querySelectorAll('#envVars .env-checkbox:checked').length;
+        }
+
+        // Select all fields in a section
+        function selectAll(section) {
+            const container = section === 'request' ? 
+                'requestFields' : 'responseFields';
+                
+            document.querySelectorAll(`#${container} .field-checkbox`).forEach(checkbox => {
+                checkbox.checked = true;
+            });
+            updateCounters();
+        }
+
+        // Deselect all fields in a section
+        function deselectAll(section) {
+            const container = section === 'request' ? 
+                'requestFields' : 'responseFields';
+                
+            document.querySelectorAll(`#${container} .field-checkbox`).forEach(checkbox => {
+                checkbox.checked = false;
+            });
+            updateCounters();
+        }
+
+        // Filter fields based on search input
+        function filterFields(e) {
+            const section = e.target.id.includes('Request') ? 'request' : 'response';
+            const container = section === 'request' ? 
+                'requestFields' : 'responseFields';
+            const searchTerm = e.target.value.toLowerCase();
+            
+            document.querySelectorAll(`#${container} .field-item`).forEach(item => {
+                const label = item.querySelector('label').textContent.toLowerCase();
+                const path = item.querySelector('.field-path').textContent.toLowerCase();
+                const isVisible = label.includes(searchTerm) || path.includes(searchTerm);
+                item.style.display = isVisible ? 'flex' : 'none';
+            });
+        }
+
+        // Generate Postman script
+        function generateScript() {
+            // Get selected fields
+            const selectedRequest = Array.from(
+                document.querySelectorAll('#requestFields .field-checkbox:checked')
+            ).map(el => ({
+                path: el.dataset.path,
+                label: el.nextElementSibling.textContent
+            }));
+            
+            const selectedResponse = Array.from(
+                document.querySelectorAll('#responseFields .field-checkbox:checked')
+            ).map(el => ({
+                path: el.dataset.path,
+                label: el.nextElementSibling.textContent
+            }));
+            
+            const selectedEnv = Array.from(
+                document.querySelectorAll('#envVars .env-checkbox:checked')
+            ).map(el => `pm.environment.get("${el.dataset.var}")`);
+            
+            const selectedSystem = dynamicFieldConfig.system;
+            
+            // Build header row
+            const headerRow = [
+                ...selectedSystem.map(f => `"${f.label}"`),
+                ...selectedRequest.map(f => `"Req ${f.label}"`),
+                ...selectedResponse.map(f => `"Resp ${f.label}"`),
+                ...selectedEnv.map(v => `"${v.split('.get("')[1].replace('")', '')}"`)
+            ].join(', ');
+            
+            // Build success outputData
+            const successOutput = [
+                ...selectedSystem.map(f => f.path),
+                ...selectedRequest.map(f => f.path),
+                ...selectedResponse.map(f => f.path),
+                ...selectedEnv
+            ].join(',\n        ');
+            
+            // Build error outputData
+            const errorOutput = [
+                ...selectedSystem.map(f => f.path),
+                ...selectedRequest.map(f => f.path),
+                ...Array(selectedResponse.length).fill('""'),
+                ...selectedEnv
+            ].join(',\n        ');
+            
+            // Generate final script
+            const script = `// Generated by Dynamic Postman Field Configurator
+                            // Parse the JSON response
+var response = pm.response.json();
+
+// Parse the request body
+var requestBody = pm.request.body ? pm.request.body.raw : "{}";
+var parsedRequestBody;
+try {
+    parsedRequestBody = JSON.parse(requestBody);
+} catch (e) {
+    parsedRequestBody = {};
+}
+
+// Initialize output data array
+var outputData = [];
+
+// Common function to store transaction data
+function storeTransactionData(sno, transactionId, quoteID) {
+    var transactionLog = JSON.parse(pm.environment.get("transactionLog") || "[]");
+    transactionLog.push({
+        sno: sno,
+        transactionId: transactionId,
+        quoteID: quoteID
+    });
+    pm.environment.set("transactionLog", JSON.stringify(transactionLog));
+}
+
+// Initialize CSV header only once
+if (!pm.environment.get("csvHeaderWritten")) {
+    var headerRow = [${headerRow}];
+    pm.environment.set("csvHeader", headerRow.join(","));
+    pm.environment.set("csvHeaderWritten", true);
+}
+
+var errorCode = "";
+var errorMessage = "";
+var testResult = "";
+var transactionId = "";
+var quoteID = "";
+var productId = "";
+
+if (response.code === 0 && response.payload && response.payload.quote) {
+    let quote = response.payload.quote[0];
+    let calculation = (quote.calculations && (Array.isArray(quote.calculations) ? 
+                     quote.calculations[0] : quote.calculations)) || {};
+    
+    transactionId = response.payload.transactionId || "";
+    quoteID = calculation.quoteId || "";
+    productId = quote.productId || "";
+    errorCode = "200";
+    errorMessage = "Success";
+    testResult = (errorCode.toString() === pm.variables.get("ExpectedCode")) ? "Pass" : "Fail";
+
+    outputData.push([
+        ${successOutput}
+    ]);
+} else {
+    let payload = response.payload || {};
+    let calculationError = payload.quote?.[0]?.calculations?.[0]?.errorMessage || {};
+    
+    transactionId = payload.transactionId || "";
+    errorCode = calculationError.code || response.code?.toString() || "N/A";
+    errorMessage = calculationError.message || response.message || "Unknown Error";
+    testResult = (errorCode.toString() === pm.variables.get("ExpectedCode")) ? "Pass" : "Fail";
+
+    outputData.push([
+        ${errorOutput}
+    ]);
+}
+
+// Store transaction data
+storeTransactionData(pm.variables.get("sNo"), transactionId, quoteID);
+
+// Final log after last iteration
+if (pm.info.iteration === pm.info.iterationCount - 1) {
+    var finalLog = JSON.parse(pm.environment.get("transactionLog") || "[]");
+
+    var transactionID = finalLog.map(item => item.transactionId);
+    var quoteID = finalLog.map(item => item.quoteID);
+    var sno = finalLog.map(item => item.sno);
+
+    console.log("var tid = " + JSON.stringify(transactionID) + ";");
+    console.log("var quoteid = " + JSON.stringify(quoteID) + ";");
+    console.log("var sno = " + JSON.stringify(sno) + ";");
+
+    pm.environment.unset("transactionLog");
+}
+
+// Combine header and data
+var csvContent = "";
+
+// Add header only on iteration 0
+if (pm.info.iteration === 0) {
+    csvContent += pm.environment.get("csvHeader") + "\\n";
+}
+
+// Append only data row
+csvContent += outputData.map(row => row.join(",")).join("\\n") + "\\n";
+
+// Prepare options for sending to local server
+var opts = {
+    requestName: request.name || request.url,
+    fileExtension: 'csv',
+    mode: 'appendFile',
+    uniqueIdentifier: false,
+    responseData: csvContent
+};
+
+// Send request to local server
+pm.sendRequest({
+    url: 'http://localhost:3000/write',
+    method: 'POST',
+    header: {
+        'Content-Type': 'application/json'
+    },
+    body: {
+        mode: 'raw',
+        raw: JSON.stringify(opts)
+    }
+}, function (err, res) {
+    console.log('Response from server:', res);
+    console.log('Error:', err);
+});`;
+            
+            document.getElementById('generatedScript').value = script;
+        }
+
+        // Copy script to clipboard
+        function copyToClipboard() {
+            const textarea = document.getElementById('generatedScript');
+            textarea.select();
+            document.execCommand('copy');
+            showNotification('Script copied to clipboard!');
+        }
+
+        // Initialize the application
+        window.addEventListener('DOMContentLoaded', init);
+        window.editFieldLabel = editFieldLabel;
+        window.robustJsonParse = robustJsonParse;  // Make available for debugging
+    </script>
+</body>
+</html>
